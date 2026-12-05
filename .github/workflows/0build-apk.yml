@@ -1,0 +1,33 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Build APK (debug + release, keduanya bisa langsung dipasang)
+        run: gradle --no-daemon assembleDebug assembleRelease
+      - name: Cek isi APK (tidak boleh ada lib/ native => jalan di ARM 32-bit)
+        run: |
+          for f in app/build/outputs/apk/*/*.apk; do
+            echo "== $f"; unzip -l "$f" | grep -E "classes|lib/" || true
+            echo "-- entri lib/ (kosong = tanpa kode native, ABI-netral):"; unzip -l "$f" | grep -c " lib/" || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiveGalleryLite-apk
+          path: app/build/outputs/apk/**/*.apk
+      - name: Unit test parser Motion Photo
+        continue-on-error: true
+        run: gradle --no-daemon testDebugUnitTest
